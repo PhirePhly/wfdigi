@@ -584,7 +584,7 @@ A directed `?APRS?` answers with ` ?APRSD ?APRSP ?APRSS ?APRSU ?APRSV`. It
 does not queue a beacon or a definition.
 
 `?APRSD` answers with one or more messages. Each is `Directs=` and up to five
-stations heard directly in the last eight hours, in the order they were first
+stations heard directly in the last two hours, in the order they were first
 heard and separated by spaces, such as `Directs= N0ABC-7 N0XYZ`. A longer list
 continues in the next message from where the previous one stopped. Hearing a
 station again keeps its place in the list. SSID 0 is omitted.

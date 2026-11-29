@@ -257,7 +257,7 @@ The reply is a UI frame from `MYCALL` to `APWFDG`, via the first `BPATH`
 entry when that entry is a callsign, and it does not advance the beacon path.
 A directed `?APRS?` answers with ` ?APRSD ?APRSP ?APRSS ?APRSU ?APRSV`.
 `?APRSD` answers with one or more `Directs=` messages listing the stations
-heard directly in the last eight hours, five per message.
+heard directly in the last two hours, five per message.
 `?APRSP` queues the normal position beacon, and carries a pending
 quashed-path status when one is set, at most once every 30 seconds.
 `?APRSS` reports the pending quashed-path status with no position beacon,

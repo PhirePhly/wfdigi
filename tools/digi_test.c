@@ -1705,7 +1705,7 @@ static void test_messaging(void)
     expect_accelerated("third-party general query marks the cycle", true);
 }
 
-static void expect_heard(const char *name, const char *want)
+static void expect_heard_age(const char *name, const char *want, uint16_t lookback)
 {
     uint8_t text[TEXT_CAP];
     const void *from = 0;
@@ -1714,7 +1714,7 @@ static void expect_heard(const char *name, const char *want)
 
     do {
         uint16_t room = (uint16_t)(TEXT_CAP - 1u - n);
-        uint16_t got = heard_list(text + n, room, &from);
+        uint16_t got = heard_list(text + n, room, &from, lookback);
 
         if (got == 0u) {
             break;
@@ -1732,6 +1732,12 @@ static void expect_heard(const char *name, const char *want)
         return;
     }
     ++passed;
+}
+
+/* The whole retained table; ?APRSD itself now uses HEARD_QUERY_AGE. */
+static void expect_heard(const char *name, const char *want)
+{
+    expect_heard_age(name, want, HEARD_MAX_AGE);
 }
 
 static void hear(const char *in)
@@ -1792,6 +1798,16 @@ static void test_heard(void)
     now = (uint16_t)(now + 2u);
     heard_sweep();
     expect_heard("sweep clears the last entry", "");
+
+    setup();
+    hear("N0OLD>APRS:Hi");
+    now = (uint16_t)(now + 1u);
+    hear("N0NEW>APRS:Hi");
+    now = (uint16_t)(now + HEARD_QUERY_AGE - 1u);
+    expect_heard_age("2 hour window keeps the fresh entry", "N0NEW", HEARD_QUERY_AGE);
+    check_keep("directs query omits stations over two hours old",
+               "N0SRC>APRS::WFDIGI   :?APRSD",
+               "WFDIGI>APWFDG*::N0SRC    :Directs= N0NEW N0SRC");
 
     setup();
     for (i = 0; i < (int)HEARD_SLOTS; ++i) {

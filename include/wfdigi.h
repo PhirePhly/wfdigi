@@ -385,6 +385,10 @@ uint16_t dupe_count(void);
  */
 #define HEARD_MAX_AGE 28800u
 #define HEARD_SWEEP_EVERY 3600u
+/* A ?APRSD reply only names stations heard in the last 120 minutes, though
+ * the table still keeps entries for HEARD_MAX_AGE.
+ */
+#define HEARD_QUERY_AGE 7200u
 /* Stations named in one ?APRSD reply. A longer list takes another message. */
 #define HEARD_PAGE 5u
 /* Clear the heard list. Battery SRAM is not wiped, so call this at boot. */
@@ -393,14 +397,14 @@ void heard_init(void);
 void heard_note(const uint8_t *ax_source);
 /* Clear entries HEARD_MAX_AGE seconds old or older. */
 void heard_sweep(void);
-/* The next page of calls heard within HEARD_MAX_AGE, in table order and
- * separated by spaces. *from is 0 to start at the first slot, and is left
- * pointing at the last call written when another page remains, or 0 when the
- * list is finished. That point is only good until the next heard_note or
- * heard_sweep. At most HEARD_PAGE whole calls that fit in dest_max are
- * written. Returns the length, 0 when nothing remains.
+/* The next page of calls heard within the last lookback seconds, in table
+ * order and separated by spaces. *from is 0 to start at the first slot, and
+ * is left pointing at the last call written when another page remains, or 0
+ * when the list is finished. That point is only good until the next
+ * heard_note or heard_sweep. At most HEARD_PAGE whole calls that fit in
+ * dest_max are written. Returns the length, 0 when nothing remains.
  */
-uint16_t heard_list(uint8_t *dest, uint16_t dest_max, const void **from);
+uint16_t heard_list(uint8_t *dest, uint16_t dest_max, const void **from, uint16_t lookback);
 bool modem_keyed(void);
 bool modem_dcd(void);
 /* Key and send one calibration tone for the given number of seconds. */

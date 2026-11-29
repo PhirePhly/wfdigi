@@ -307,8 +307,9 @@ static void send_version_string(const tnc2_callsign *to)
     send_reply(to, reply_pad, n);
 }
 
-/* Directs= and up to HEARD_PAGE stations, in the order they sit in the heard
- * table. A longer list continues in another message.
+/* Directs= and up to HEARD_PAGE stations heard within HEARD_QUERY_AGE, in the
+ * order they sit in the heard table. A longer list continues in another
+ * message.
  */
 static void send_directs(const tnc2_callsign *to)
 {
@@ -323,7 +324,7 @@ static void send_directs(const tnc2_callsign *to)
         for (n = 0u; n < (uint8_t)(sizeof prefix - 1u); ++n) {
             reply_pad[n] = (uint8_t)prefix[n];
         }
-        got = heard_list(reply_pad + n, (uint16_t)(MSG_TEXT_MAX - n), &from);
+        got = heard_list(reply_pad + n, (uint16_t)(MSG_TEXT_MAX - n), &from, HEARD_QUERY_AGE);
         n = (uint8_t)(n + got);
         send_reply(to, reply_pad, n);
         ++pages;

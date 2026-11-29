@@ -151,10 +151,11 @@ static uint8_t format_call(const HeardSlot *slot, uint8_t *dest)
     return n;
 }
 
-/* Occupied entries, in the order they sit in the table. *from is 0 to start
- * at the first slot, and otherwise the last slot already written.
+/* Occupied entries heard within the last lookback seconds, in the order they
+ * sit in the table. *from is 0 to start at the first slot, and otherwise the
+ * last slot already written.
  */
-uint16_t heard_list(uint8_t *dest, uint16_t dest_max, const void **from)
+uint16_t heard_list(uint8_t *dest, uint16_t dest_max, const void **from, uint16_t lookback)
 {
     uint16_t now = timer_seconds();
     const HeardSlot *slot = *from == 0 ? db : (const HeardSlot *)*from + 1;
@@ -167,7 +168,7 @@ uint16_t heard_list(uint8_t *dest, uint16_t dest_max, const void **from)
         uint8_t len;
         uint8_t i;
 
-        if (slot->call[0] == 0u || (uint16_t)(now - slot->heard_at) >= HEARD_MAX_AGE) {
+        if (slot->call[0] == 0u || (uint16_t)(now - slot->heard_at) >= lookback) {
             ++slot;
             continue;
         }
@@ -193,7 +194,7 @@ uint16_t heard_list(uint8_t *dest, uint16_t dest_max, const void **from)
     }
     // Scan the rest of the table to check if we're done
     while (slot != DB_END) {
-        if (slot->call[0] != 0u && (uint16_t)(now - slot->heard_at) < HEARD_MAX_AGE) {
+        if (slot->call[0] != 0u && (uint16_t)(now - slot->heard_at) < lookback) {
             *from = (const void *)prev;
             return n;
         }
