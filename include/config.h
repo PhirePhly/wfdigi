@@ -3,6 +3,9 @@
 
 /* Cold-boot defaults copied into battery SRAM.
  * Edit this file, then run make.
+ * The build stores these in the cold_defaults ROM struct and lists each
+ * setting's address in build/wfdigi-<platform>.cfgmap.yaml, so a built image can be
+ * patched with tools/romcfg.py instead.
  *
  * Calls are up to 6 characters, A-Z and 0-9, with no SSID in the text.
  * An empty alias or n-N prefix disables that slot. There is no slot count.

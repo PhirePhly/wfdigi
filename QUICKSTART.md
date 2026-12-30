@@ -16,14 +16,34 @@ This can be done by editing the `/include/config.h` file and running `make`.
 The default build creates both `build/wfdigi-pk88.bin` and
 `build/wfdigi-tnc2.bin`; `make pk88` or `make tnc2` builds only one.
 
+### Patch the defaults in a built image
+
+The cold-boot defaults sit in a fixed block of ROM starting at `0x7E00`, so
+you can also change them in an existing binary without rebuilding it. Each
+build writes `build/wfdigi-pk88.cfgmap.yaml` and `build/wfdigi-tnc2.cfgmap.yaml`
+beside the binaries. These list the ROM address, size, type, allowed range or
+length, and current value of every `config.h` setting. `tools/romcfg.py`
+validates each value against those limits, patches the image, and rewrites the
+ROM checksum. Without `-o` it overwrites the image in place:
+
+```
+python3 tools/romcfg.py patch build/wfdigi-pk88.bin build/wfdigi-pk88.cfgmap.yaml \
+    MYCALL=EXAMPL MYCALL_SSID=7 BEACON=30 "MYLOC=37 23.45 N 122 01.23 W" \
+    -o my-digi.bin
+python3 tools/romcfg.py show my-digi.bin build/wfdigi-pk88.cfgmap.yaml
+```
+
+A map works only with the image that was built with it. If you edit the bytes
+by hand, recompute the CRC-16 at `0x7FFE` as the map header describes.
+
 ## Build tools
 
 The firmware is written in C and built with SDCC.
 `sdcc`, `sdasz80`, and `makebin` must
 be on `PATH`, along with `make` and `python3`. 
 The layout check uses Python to check the resulting binary and inject the checksum.
-`gcc` is only needed for `make test`, which is not required to produce the
-PROM image.
+A host C compiler (`gcc` by default, or set `HOSTCC`) reads the cold-boot
+defaults layout for the settings map, and also builds `make test`.
 
 ## Cold-boot defaults
 

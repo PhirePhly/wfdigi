@@ -2,39 +2,34 @@
 #include "config.h"
 #include "hardware.h"
 
-_Static_assert(sizeof(CFG_MYCALL) > 1u, "MYCALL is empty");
-_Static_assert(sizeof(CFG_MYCALL) <= CALLSIGN_LEN + 1u, "MYCALL is longer than 6 characters");
-_Static_assert(CFG_MYCALL_SSID <= SSID_MAX, "MYCALL SSID is above 15");
-_Static_assert(CFG_DIGIPEAT <= 1u, "DIGIPEAT must be 0 or 1");
-_Static_assert(CFG_DIRECTONLY <= 1u, "DIRECTONLY must be 0 or 1");
-_Static_assert((CFG_VISCOUS_MIN == 0 && CFG_VISCOUS_MAX == 0) ||
-               (CFG_VISCOUS_MIN >= 1 && CFG_VISCOUS_MIN <= CFG_VISCOUS_MAX &&
-                CFG_VISCOUS_MAX <= 9),
-               "VISCOUS must be off or satisfy 1 <= X <= Y <= 9");
-_Static_assert(CFG_TXDELAY >= TXDELAY_MIN && CFG_TXDELAY <= TXDELAY_MAX, "TXDELAY is out of range");
-_Static_assert(CFG_PPERSIST >= PERSIST_MIN && CFG_PPERSIST <= PERSIST_MAX, "PPERSIST is out of range");
-_Static_assert(CFG_SLOTTIME >= SLOTTIME_MIN && CFG_SLOTTIME <= SLOTTIME_MAX, "SLOTTIME is out of range");
-_Static_assert(CFG_CD <= CD_MAX, "CD is out of range");
-_Static_assert(CFG_EQUALIZER <= 1u, "EQUALIZER must be 0 or 1");
-_Static_assert(sizeof(CFG_ALIAS_0) <= CALLSIGN_LEN + 1u, "ALIAS 0 is longer than 6 characters");
-_Static_assert(sizeof(CFG_ALIAS_1) <= CALLSIGN_LEN + 1u, "ALIAS 1 is longer than 6 characters");
-_Static_assert(sizeof(CFG_ALIAS_2) <= CALLSIGN_LEN + 1u, "ALIAS 2 is longer than 6 characters");
-_Static_assert(sizeof(CFG_ALIAS_3) <= CALLSIGN_LEN + 1u, "ALIAS 3 is longer than 6 characters");
-_Static_assert(CFG_ALIAS_0_SSID <= SSID_MAX, "ALIAS 0 SSID is above 15");
-_Static_assert(CFG_ALIAS_1_SSID <= SSID_MAX, "ALIAS 1 SSID is above 15");
-_Static_assert(CFG_ALIAS_2_SSID <= SSID_MAX, "ALIAS 2 SSID is above 15");
-_Static_assert(CFG_ALIAS_3_SSID <= SSID_MAX, "ALIAS 3 SSID is above 15");
-_Static_assert(sizeof(CFG_NNALIAS_0) <= NNALIAS_LEN + 1u, "NNALIAS 0 is longer than 5 characters");
-_Static_assert(sizeof(CFG_NNALIAS_1) <= NNALIAS_LEN + 1u, "NNALIAS 1 is longer than 5 characters");
-_Static_assert(sizeof(CFG_NNALIAS_2) <= NNALIAS_LEN + 1u, "NNALIAS 2 is longer than 5 characters");
-_Static_assert(sizeof(CFG_NNALIAS_3) <= NNALIAS_LEN + 1u, "NNALIAS 3 is longer than 5 characters");
-_Static_assert(CFG_BEACON <= BEACON_MAX, "BEACON is above 60 minutes");
-_Static_assert(sizeof(CFG_BTEXT) <= BTEXT_LEN, "BTEXT is longer than 63 characters");
-_Static_assert(CFG_MAXHOPS <= MAXHOPS_MAX, "MAXHOPS is out of range");
-_Static_assert(sizeof(CFG_MYLOC) <= 32u, "MYLOC default is too long");
-_Static_assert(sizeof(CFG_MYSYMBOL) == 3u, "MYSYMBOL must be two characters");
-_Static_assert(CFG_LOGGING <= 1u, "LOGGING must be 0 or 1");
-_Static_assert(CFG_TELEMETRY <= 1u, "TELEMETRY must be 0 or 1");
+const ColdDefaults __at (DEFAULTS_ADDR) cold_defaults = {
+    DEFAULTS_MAGIC,
+    CFG_MYCALL,
+    CFG_MYCALL_SSID,
+    CFG_DIGIPEAT,
+    CFG_DIRECTONLY,
+    CFG_VISCOUS_MIN,
+    CFG_VISCOUS_MAX,
+    CFG_LOGGING,
+    CFG_TELEMETRY,
+    CFG_TELPATH,
+    CFG_TXDELAY,
+    CFG_PPERSIST,
+    CFG_SLOTTIME,
+    CFG_TXSTALE,
+    CFG_CD,
+    CFG_EQUALIZER,
+    { CFG_ALIAS_0, CFG_ALIAS_1, CFG_ALIAS_2, CFG_ALIAS_3 },
+    { CFG_ALIAS_0_SSID, CFG_ALIAS_1_SSID, CFG_ALIAS_2_SSID, CFG_ALIAS_3_SSID },
+    { CFG_NNALIAS_0, CFG_NNALIAS_1, CFG_NNALIAS_2, CFG_NNALIAS_3 },
+    CFG_BEACON,
+    CFG_BTEXT,
+    CFG_BPATH,
+    CFG_MYLOC,
+    CFG_MAXHOPS,
+    CFG_MYSYMBOL,
+    CFG_DROPLIST,
+};
 
 DigiConfig __at (CONFIG_ADDR) g_config;
 
@@ -332,24 +327,6 @@ static bool store_symbol(const char *text);
 static bool store_bpath(const char *text);
 static bool store_telpath(const char *text);
 static bool store_droplist(const char *text);
-static void load_btext(void)
-{
-    uint8_t raw[BTEXT_LEN];
-    uint8_t i;
-    bool ended = false;
-
-    for (i = 0u; i < BTEXT_LEN; ++i) {
-        uint8_t c = 0u;
-        if (!ended) {
-            c = (uint8_t)CFG_BTEXT[i];
-            if (c == 0u) {
-                ended = true;
-            }
-        }
-        raw[i] = c;
-    }
-    store_btext(raw);
-}
 
 static void config_cold_boot(void)
 {
@@ -357,40 +334,40 @@ static void config_cold_boot(void)
     g_ok = true;
     clear_config();
 
-    store_call("MYCALL", CFG_MYCALL, (uint8_t)CFG_MYCALL_SSID, g_config.mycall,
+    store_call("MYCALL", cold_defaults.mycall, cold_defaults.mycall_ssid, g_config.mycall,
                &g_config.mycall_ssid);
-    store_u8("DIGIPEAT", (uint8_t)CFG_DIGIPEAT, 0u, 1u, &g_config.digipeat);
-    store_u8("DIRECTONLY", (uint8_t)CFG_DIRECTONLY, 0u, 1u, &g_config.directonly);
-    store_u8("VISCOUS", (uint8_t)CFG_VISCOUS_MIN, 0u, 9u, &g_config.viscous_min);
-    store_u8("VISCOUS", (uint8_t)CFG_VISCOUS_MAX, 0u, 9u, &g_config.viscous_max);
+    store_u8("DIGIPEAT", cold_defaults.digipeat, 0u, 1u, &g_config.digipeat);
+    store_u8("DIRECTONLY", cold_defaults.directonly, 0u, 1u, &g_config.directonly);
+    store_u8("VISCOUS", cold_defaults.viscous_min, 0u, 9u, &g_config.viscous_min);
+    store_u8("VISCOUS", cold_defaults.viscous_max, 0u, 9u, &g_config.viscous_max);
     if (g_config.viscous_min != 0u) {
         g_config.directonly = 1u;
         note_config();
     }
-    store_u8("LOGGING", (uint8_t)CFG_LOGGING, 0u, 1u, &g_config.logging);
-    store_u8("TELEMETRY", (uint8_t)CFG_TELEMETRY, 0u, 1u, &g_config.telemetry);
-    store_telpath(CFG_TELPATH);
-    store_u8("TXDELAY", (uint8_t)CFG_TXDELAY, TXDELAY_MIN, TXDELAY_MAX, &g_config.txdelay);
-    store_u8("PPERSIST", (uint8_t)CFG_PPERSIST, PERSIST_MIN, PERSIST_MAX, &g_config.persist);
-    store_u8("SLOTTIME", (uint8_t)CFG_SLOTTIME, SLOTTIME_MIN, SLOTTIME_MAX, &g_config.slottime);
-    store_u8("TXSTALE", (uint8_t)CFG_TXSTALE, 0u, 255u, &g_config.txstale);
-    store_u8("CD", (uint8_t)CFG_CD, 0u, CD_MAX, &g_config.cd);
-    store_u8("EQUALIZER", (uint8_t)CFG_EQUALIZER, 0u, 1u, &g_config.equalizer);
-    store_alias(CFG_ALIAS_0, (uint8_t)CFG_ALIAS_0_SSID, g_config.alias[0], &g_config.alias_ssid[0]);
-    store_alias(CFG_ALIAS_1, (uint8_t)CFG_ALIAS_1_SSID, g_config.alias[1], &g_config.alias_ssid[1]);
-    store_alias(CFG_ALIAS_2, (uint8_t)CFG_ALIAS_2_SSID, g_config.alias[2], &g_config.alias_ssid[2]);
-    store_alias(CFG_ALIAS_3, (uint8_t)CFG_ALIAS_3_SSID, g_config.alias[3], &g_config.alias_ssid[3]);
-    store_nnalias(CFG_NNALIAS_0, g_config.nnalias[0]);
-    store_nnalias(CFG_NNALIAS_1, g_config.nnalias[1]);
-    store_nnalias(CFG_NNALIAS_2, g_config.nnalias[2]);
-    store_nnalias(CFG_NNALIAS_3, g_config.nnalias[3]);
-    store_u8("BEACON", (uint8_t)CFG_BEACON, 0u, BEACON_MAX, &g_config.beacon_every);
-    load_btext();
-    store_bpath(CFG_BPATH);
-    store_myloc(CFG_MYLOC);
-    store_u8("MAXHOPS", (uint8_t)CFG_MAXHOPS, 0u, MAXHOPS_MAX, &g_config.maxhops);
-    store_symbol(CFG_MYSYMBOL);
-    store_droplist(CFG_DROPLIST);
+    store_u8("LOGGING", cold_defaults.logging, 0u, 1u, &g_config.logging);
+    store_u8("TELEMETRY", cold_defaults.telemetry, 0u, 1u, &g_config.telemetry);
+    store_telpath(cold_defaults.telpath);
+    store_u8("TXDELAY", cold_defaults.txdelay, TXDELAY_MIN, TXDELAY_MAX, &g_config.txdelay);
+    store_u8("PPERSIST", cold_defaults.persist, PERSIST_MIN, PERSIST_MAX, &g_config.persist);
+    store_u8("SLOTTIME", cold_defaults.slottime, SLOTTIME_MIN, SLOTTIME_MAX, &g_config.slottime);
+    store_u8("TXSTALE", cold_defaults.txstale, 0u, 255u, &g_config.txstale);
+    store_u8("CD", cold_defaults.cd, 0u, CD_MAX, &g_config.cd);
+    store_u8("EQUALIZER", cold_defaults.equalizer, 0u, 1u, &g_config.equalizer);
+    store_alias(cold_defaults.alias[0], cold_defaults.alias_ssid[0], g_config.alias[0], &g_config.alias_ssid[0]);
+    store_alias(cold_defaults.alias[1], cold_defaults.alias_ssid[1], g_config.alias[1], &g_config.alias_ssid[1]);
+    store_alias(cold_defaults.alias[2], cold_defaults.alias_ssid[2], g_config.alias[2], &g_config.alias_ssid[2]);
+    store_alias(cold_defaults.alias[3], cold_defaults.alias_ssid[3], g_config.alias[3], &g_config.alias_ssid[3]);
+    store_nnalias(cold_defaults.nnalias[0], g_config.nnalias[0]);
+    store_nnalias(cold_defaults.nnalias[1], g_config.nnalias[1]);
+    store_nnalias(cold_defaults.nnalias[2], g_config.nnalias[2]);
+    store_nnalias(cold_defaults.nnalias[3], g_config.nnalias[3]);
+    store_u8("BEACON", cold_defaults.beacon, 0u, BEACON_MAX, &g_config.beacon_every);
+    store_btext((const uint8_t *)cold_defaults.btext);
+    store_bpath(cold_defaults.bpath);
+    store_myloc(cold_defaults.myloc);
+    store_u8("MAXHOPS", cold_defaults.maxhops, 0u, MAXHOPS_MAX, &g_config.maxhops);
+    store_symbol(cold_defaults.mysymbol);
+    store_droplist(cold_defaults.droplist);
 
     g_config.valid = g_ok ? 1u : 0u;
     if (g_ok) {

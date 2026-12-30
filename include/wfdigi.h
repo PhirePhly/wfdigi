@@ -161,6 +161,60 @@ _Static_assert(CONFIG_ADDR + sizeof(DigiConfig) + 2u <= 0x8100u,
 
 extern DigiConfig __at (CONFIG_ADDR) g_config;
 
+/* Cold-boot defaults from config.h, at a fixed ROM address so a built image
+ * can be patched. The build writes the address, range, and length of every
+ * field to build/wfdigi-<platform>.cfgmap.yaml. Range checking is enforced at
+ * build time (config_check.c) and when patching (tools/romcfg.py).
+ *
+ * Every member is a byte or a byte array, so no compiler adds padding.
+ * Text is NUL-terminated and NUL-padded to the end of its field. Paths and
+ * lists use the same text as the matching terminal command.
+ */
+#define DEFAULTS_ADDR 0x7E00u
+#define DEFAULTS_MAGIC "WFDCFG1"
+#define DEFAULTS_MAGIC_LEN 8u
+#define CALL_TEXT_LEN (CALLSIGN_LEN + 1u)
+/* One CALL-SSID path element, such as "WIDE2-2". */
+#define PATH_TEXT_LEN (CALLSIGN_LEN + 4u)
+#define MYLOC_TEXT_LEN 32u
+#define MYSYMBOL_TEXT_LEN 3u
+
+typedef struct {
+    char magic[DEFAULTS_MAGIC_LEN];
+    char mycall[CALL_TEXT_LEN];
+    uint8_t mycall_ssid;
+    uint8_t digipeat;
+    uint8_t directonly;
+    uint8_t viscous_min;
+    uint8_t viscous_max;
+    uint8_t logging;
+    uint8_t telemetry;
+    char telpath[PATH_TEXT_LEN];
+    uint8_t txdelay;
+    uint8_t persist;
+    uint8_t slottime;
+    uint8_t txstale;
+    uint8_t cd;
+    uint8_t equalizer;
+    char alias[ALIAS_COUNT][CALL_TEXT_LEN];
+    uint8_t alias_ssid[ALIAS_COUNT];
+    char nnalias[NNALIAS_COUNT][NNALIAS_LEN + 1u];
+    uint8_t beacon;
+    char btext[BTEXT_LEN];
+    /* Up to BPATH_SLOTS paths separated by single spaces. */
+    char bpath[BPATH_SLOTS * PATH_TEXT_LEN];
+    char myloc[MYLOC_TEXT_LEN];
+    uint8_t maxhops;
+    char mysymbol[MYSYMBOL_TEXT_LEN];
+    /* Up to DROP_COUNT calls separated by single spaces. */
+    char droplist[DROP_COUNT * PATH_TEXT_LEN];
+} ColdDefaults;
+
+_Static_assert(DEFAULTS_ADDR + sizeof(ColdDefaults) <= ROM_CHECK_LEN,
+               "cold-boot defaults overlap the ROM checksum");
+
+extern const ColdDefaults __at (DEFAULTS_ADDR) cold_defaults;
+
 /* Revision from `git describe --tags --always --dirty` at build time.
  * The boot banner prints this, a space, then wfdigi_platform. ?APRSV and the
  * BITS telemetry definition send that same version-and-platform text.

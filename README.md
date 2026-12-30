@@ -118,7 +118,11 @@ It does not need SDCC or a Z80 to run the tests.
 - `src/timer.c`: shared 10 ms countdown timers, divided from each platform's
   channel-B timer interrupt rate
 - `src/cli.c`: callsign line editor. SSID 0 is omitted from the prompt
-- `include/config.h`: cold-boot defaults. Edit this file and run `make`
+- `include/config.h`: cold-boot defaults. Edit this file and run `make`.
+  They are built into `cold_defaults`, a fixed ROM struct at `0x7E00`.
+  `build/wfdigi-<platform>.cfgmap.yaml` lists the address and limits of each
+  setting, and `tools/romcfg.py patch` validates and changes them in a built
+  image (see [QUICKSTART](QUICKSTART.md))
 - `src/config.c`: range checks and the SRAM image at `0x8000`
 - `src/main.c`: boot banner, lamp test, and the service loop
 - `src/interrupts.c`: mode-2 handlers. The radio channel interrupts for HDLC
@@ -147,7 +151,7 @@ It does not need SDCC or a Z80 to run the tests.
    A later reset with a matching configuration CRC prints `Warm boot...` instead
    and keeps the settings entered at the prompt.
 
-3. Cold boot copies the defaults from `include/config.h` into the battery SRAM image at `0x8000`.
+3. Cold boot copies the defaults from `include/config.h`, stored in ROM at `0x7E00`, into the battery SRAM image at `0x8000`.
    Each value is range-checked as it is stored. A value outside its limits is
    left clear and reported as `Bad config: NAME`. The image is marked valid
    only when every parameter passes. A CRC-16 is then stored in the next two

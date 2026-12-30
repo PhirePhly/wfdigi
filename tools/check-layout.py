@@ -21,7 +21,11 @@ def load_ihx(path: Path) -> dict[int, int]:
         data = record[4 : 4 + count]
         if kind == 0:
             for offset, byte in enumerate(data):
-                image[upper + address + offset] = byte
+                at = upper + address + offset
+                if at in image:
+                    raise ValueError(f"{path}:{number}: 0x{at:04X} is written twice; "
+                                     "code may have grown into cold_defaults")
+                image[at] = byte
         elif kind == 4:
             upper = int.from_bytes(data, "big") << 16
         elif kind == 1:
@@ -141,8 +145,14 @@ def main() -> None:
     require(b"APWFDP" not in rom and b"APWFD2" not in rom,
             "a per-platform TNCID is still linked")
 
+    defaults_sym = re.search(r"(?m)^\s*([0-9A-Fa-f]{8})\s+_cold_defaults\b", map_text)
+    require(defaults_sym is not None, "cold_defaults is not linked")
+    defaults_addr = int(defaults_sym.group(1), 16)
+    code_end = max(addr for addr in image if addr < defaults_addr) + 1
+
     crc = store_rom_checksum(Path(sys.argv[6]), image)
-    print(f"ROM layout: PASS ({max(image) + 1} bytes address span, checksum {crc:04X})")
+    print(f"ROM layout: PASS (code ends 0x{code_end:04X}, {defaults_addr - code_end} bytes free "
+          f"below cold_defaults at 0x{defaults_addr:04X}, checksum {crc:04X})")
 
 
 if __name__ == "__main__":

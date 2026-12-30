@@ -9,7 +9,7 @@ PYTHON ?= python3
 HOSTCC ?= gcc
 HOSTCFLAGS := -std=c11 -Wall -Wextra -Werror -Iplatform/pk88 -Iinclude -include tools/host_prefix.h
 
-.PHONY: all pk88 tnc2 firmware clean require-sdcc layout test FORCE
+.PHONY: all pk88 tnc2 firmware clean require-sdcc layout cfgmap test FORCE
 
 all: pk88 tnc2
 
@@ -46,6 +46,7 @@ endif
 PROJECT := wfdigi-$(PLATFORM)
 BUILD := $(BUILD_ROOT)/$(PLATFORM)
 OUTPUT_BIN := $(BUILD_ROOT)/$(PROJECT).bin
+OUTPUT_CFGMAP := $(BUILD_ROOT)/$(PROJECT).cfgmap.yaml
 CPPFLAGS := -Iplatform/$(PLATFORM) -Iinclude -I$(BUILD)
 SDCCFLAGS := -mz80 --std-c11 --opt-code-speed --max-allocs-per-node 10000 $(CPPFLAGS)
 LDFLAGS := -mz80 --nostdlib --no-std-crt0 --code-loc 0x0120 --data-loc 0x8100
@@ -58,7 +59,7 @@ ASM_OBJECTS := $(BUILD)/startup.rel $(BUILD)/isr_stubs.rel
 OBJECTS := $(ASM_OBJECTS) $(PLATFORM_C_OBJECT) $(COMMON_C_OBJECTS)
 HEADERS := include/wfdigi.h include/ax25.h include/config.h include/hardware.h platform/$(PLATFORM)/platform.h
 
-firmware: require-sdcc $(OUTPUT_BIN) layout
+firmware: require-sdcc $(OUTPUT_BIN) layout cfgmap
 
 $(BUILD):
 	mkdir -p $@
@@ -87,7 +88,11 @@ $(BUILD)/isr_stubs.rel: src/isr_stubs.s | $(BUILD)
 $(BUILD)/startup.rel: platform/$(PLATFORM)/startup.s | $(BUILD)
 	$(SDAS) -plosgff -o $@ $<
 
-$(BUILD)/$(PROJECT).ihx: $(OBJECTS) Makefile
+# config_check.rel is compiled only for its _Static_asserts and is not linked.
+# SDCC reports a failed _Static_assert as a warning unless --Werror is set.
+$(BUILD)/config_check.rel: SDCCFLAGS += --Werror
+
+$(BUILD)/$(PROJECT).ihx: $(OBJECTS) $(BUILD)/config_check.rel Makefile
 	$(SDCC) $(LDFLAGS) -Wl-m -o $@ $(OBJECTS)
 
 $(OUTPUT_BIN): $(BUILD)/$(PROJECT).ihx | $(BUILD_ROOT)
@@ -95,5 +100,16 @@ $(OUTPUT_BIN): $(BUILD)/$(PROJECT).ihx | $(BUILD_ROOT)
 
 layout: $(OUTPUT_BIN) $(BUILD)/version.h
 	$(PYTHON) tools/check-layout.py --platform $(PLATFORM) $(BUILD)/$(PROJECT).ihx $(BUILD)/$(PROJECT).map $(BUILD)/version.h $(OUTPUT_BIN)
+
+# ColdDefaults holds only bytes, so the host compiler reports the same field
+# offsets as SDCC. The map reads the image after layout stores its checksum.
+$(BUILD)/cfglayout: tools/cfglayout.c $(HEADERS) tools/host_prefix.h | $(BUILD)
+	$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iplatform/$(PLATFORM) -Iinclude -include tools/host_prefix.h -o $@ $<
+
+$(BUILD)/cfglayout.txt: $(BUILD)/cfglayout
+	./$< > $@
+
+cfgmap: layout $(BUILD)/cfglayout.txt
+	$(PYTHON) tools/romcfg.py map --platform $(PLATFORM) --layout $(BUILD)/cfglayout.txt --linker-map $(BUILD)/$(PROJECT).map --version $(BUILD)/version.h --bin $(OUTPUT_BIN) -o $(OUTPUT_CFGMAP)
 
 endif
